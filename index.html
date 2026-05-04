@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TeleClone - Web Chat</title>
+    <script src="https://cdn.ably.com/lib/ably.min-1.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        
+        body { background-color: #0e1621; color: white; height: 100vh; display: flex; }
+
+        /* Barra Lateral */
+        .sidebar { width: 300px; border-right: 1px solid #17212b; display: flex; flex-direction: column; background: #17212b; }
+        .sidebar-header { padding: 15px; background: #242f3d; font-weight: bold; }
+        .chat-list { flex: 1; overflow-y: auto; }
+        .chat-item { padding: 15px; display: flex; align-items: center; cursor: pointer; border-bottom: 1px solid #0e1621; }
+        .chat-item:hover { background: #2b3948; }
+        .avatar { width: 45px; height: 45px; border-radius: 50%; background: #50a2e3; margin-right: 15px; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+
+        /* Área do Chat */
+        .main-chat { flex: 1; display: flex; flex-direction: column; background: url('https://user-images.githubusercontent.com/15075759/28719144-86dc0f70-73b1-11e7-911d-60d70fcded21.png'); background-blend-mode: overlay; background-color: #0e1621; }
+        .chat-header { padding: 10px 20px; background: #242f3d; display: flex; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+        
+        #message-container { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+        
+        /* Balões de Mensagem */
+        .msg { max-width: 70%; padding: 8px 15px; border-radius: 12px; font-size: 0.95rem; position: relative; }
+        .msg.received { background: #182533; align-self: flex-start; border-bottom-left-radius: 2px; }
+        .msg.sent { background: #2b5278; align-self: flex-end; border-bottom-right-radius: 2px; }
+        .msg-info { font-size: 0.7rem; color: #7f91a4; margin-top: 5px; text-align: right; }
+
+        /* Input */
+        .input-area { padding: 15px; background: #17212b; display: flex; gap: 10px; }
+        input { flex: 1; padding: 12px; border: none; border-radius: 8px; background: #242f3d; color: white; outline: none; }
+        button { background: #50a2e3; color: white; border: none; padding: 0 20px; border-radius: 8px; cursor: pointer; font-weight: bold; }
+        
+        @media (max-width: 600px) { .sidebar { display: none; } }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <div class="sidebar-header">TeleClone</div>
+        <div class="chat-list">
+            <div class="chat-item">
+                <div class="avatar">G</div>
+                <div><div>Grupo Global</div><small style="color: #7f91a4;">Mensagens em tempo real</small></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="main-chat">
+        <div class="chat-header">
+            <div class="avatar" style="width: 35px; height: 35px;">G</div>
+            <div>
+                <div style="font-weight: bold;">Chat Público</div>
+                <small style="color: #4ee133;">online</small>
+            </div>
+        </div>
+
+        <div id="message-container"></div>
+
+        <div class="input-area">
+            <input type="text" id="msgInput" placeholder="Escreva uma mensagem..." onkeypress="handleKey(event)">
+            <button onclick="sendMessage()">ENVIAR</button>
+        </div>
+    </div>
+
+    <script>
+        // CONFIGURAÇÃO DO ABLY (Chave Gratuita para Testes)
+        const ably = new Ably.Realtime('REPLACE_WITH_YOUR_ABLY_KEY'); // Para funcionar real, crie uma conta em ably.com
+        const channel = ably.channels.get('chat-global');
+        
+        // Nome de usuário aleatório para o teste
+        const myName = "User_" + Math.floor(Math.random() * 1000);
+
+        // Escutar mensagens recebidas
+        channel.subscribe('msg', function(message) {
+            const isMe = message.data.user === myName;
+            displayMessage(message.data.text, isMe, message.data.user);
+        });
+
+        function sendMessage() {
+            const input = document.getElementById('msgInput');
+            const text = input.value.trim();
+            
+            if (text !== "") {
+                channel.publish('msg', { text: text, user: myName });
+                input.value = '';
+            }
+        }
+
+        function displayMessage(text, isMe, user) {
+            const container = document.getElementById('message-container');
+            const div = document.createElement('div');
+            div.className = `msg ${isMe ? 'sent' : 'received'}`;
+            
+            div.innerHTML = `
+                <div style="font-size: 0.75rem; color: #50a2e3; margin-bottom: 3px;">${isMe ? 'Você' : user}</div>
+                ${text}
+                <div class="msg-info">${new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</div>
+            `;
+            
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function handleKey(e) {
+            if (e.key === 'Enter') sendMessage();
+        }
+
+        // Mock de mensagem inicial
+        setTimeout(() => {
+            displayMessage("Bem-vindo ao TeleClone! Este é um chat em tempo real via Ably.", false, "Sistema");
+        }, 500);
+    </script>
+</body>
+</html>
